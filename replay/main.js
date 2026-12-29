@@ -2416,9 +2416,14 @@ function syncClip(video, enabled, k, master) {
   // `master`: the 3D follows this clip's presented frame, so it is never re-seeked while it plays.
   if (!enabled || video.readyState < 1) { if (!video.paused) video.pause(); return; }
   const target = (state.frame * k) / state.fps;
-  const running = state.playing && !state.hold;
+  // Never let the clip play into its last frames: an ended <video> that is told to play() restarts from 0, so
+  // the corner video flashed between its first and last frame while the replay held on its end (2026-12-29).
+  // There it is paused and stepped to the 3D frame instead.
+  const nearEnd = Number.isFinite(video.duration) && target > video.duration - 3 / state.fps;
+  const running = state.playing && !state.hold && !(HERO && hero.endAt) && !nearEnd;
   if (running) {
-    const rate = HERO ? Math.max(0.0625, Math.round(heroSpeed() * k * 20) / 20) : state.speed * k;
+    // Rate to 0.01: at 0.05 steps the 0.17x slow motion ran 12% off and was re-seeked every ~0.6 s.
+    const rate = HERO ? Math.max(0.0625, Math.round(heroSpeed() * k * 100) / 100) : state.speed * k;
     if (video.playbackRate !== rate) video.playbackRate = rate;
     if (video.paused) {
       video.currentTime = target;
