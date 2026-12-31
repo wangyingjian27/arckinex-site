@@ -1038,6 +1038,8 @@ const CALL_STYLE = {
   // The measurement's uncertainty is wider than the 90-degree bands: show the angle, make no call.
   uncertain: { color: 0x94a3b8, label: 'no call at this frame rate', severity: 'info' },
 };
+// Labels short enough for the on-ice box and the homepage panel.
+const CALL_SHORT = { full: 'Fully rotated', q: 'q · quarter short', '<': '< · under-rotated', '<<': '<< · downgraded' };
 const rotationMarkerParts = [];
 // The text in the scene (names and boxes), shown only with the Labels button; the lines and angle values always show.
 const sceneLabels = [];
@@ -1059,7 +1061,10 @@ function rotationNote(replay) {
     kind: 'rotation', frame: r.touchdown_frame, shown: false, severity: st.severity, anchor: idx[`${side}_ankle`],
     joints: ['q', '<', '<<'].includes(r.call) ? leg : [], check: 'rotation',
     text: `Touchdown · ${st.label}`,
-    detail: `Blade turned ${Math.round(r.rotation_deg)}° from take-off to touchdown; reference ${replay.summary.jump} `
+    detail: r.hero_clean && r.under_rotation_deg !== undefined
+      ? `Judged ${r.landing_rule ? `with ${r.landing_rule}` : "at the toe pick's first touch"}${r.set_by_hand ? ' (first touch set by hand)' : ''}: the blade was ${Math.round(r.under_rotation_deg)}° short of the exit line`
+        + `${r.call === 'full' ? ', less than a quarter turn' : ''}.`
+      : `Blade turned ${Math.round(r.rotation_deg)}° from take-off to touchdown; reference ${replay.summary.jump} `
       + `${replay.summary.level} jumps turn ${Math.round(r.reference_deg)}° (${r.reference_n}). `
       + `${short >= 0 ? 'Short by' : 'Beyond by'} ${Math.abs(Math.round(short))}° (± ${Math.round(r.tolerance_deg)}°). `
       + `Touchdown at ${(r.touchdown_frame / replay.fps).toFixed(3)} s, spin ${Math.round(r.landing_spin_dps)}°/s.`
@@ -1155,7 +1160,9 @@ const GLIDE_RAY_M = 1.25;
 const BLADE_RAY_M = 0.85;
 const ANGLE_ARC_M = 0.5;
 
-function onIceAngle(point, travelDeg, glideDeg, sweepDeg, color, glideName, bladeName, valueDeg, toGlide = false) {
+function onIceAngle(point, travelDeg, glideDeg, sweepDeg, color, glideName, bladeName, valueDeg, toGlide = false,
+  fromDeg = 0, fromName = null) {
+  // fromDeg (signed like sweepDeg): the arc starts on a dashed line that far round from the glide line, not on it.
   const g = new THREE.Group();
   const at = (deg, r) => {
     const a = THREE.MathUtils.degToRad(deg);
@@ -1174,9 +1181,13 @@ function onIceAngle(point, travelDeg, glideDeg, sweepDeg, color, glideName, blad
   g.add(name(glideName, GLIDE_COLOR, glideDeg, GLIDE_RAY_M + 0.1));
   g.add(iceStrip(point, bladeDeg, BLADE_RAY_M, 0.014, color, 0.95));
   g.add(name(bladeName, color, bladeDeg, BLADE_RAY_M + 0.1));
+  if (fromDeg) {
+    g.add(iceStrip(point, glideDeg + fromDeg, BLADE_RAY_M, 0.01, GLIDE_COLOR, 0.8, true));
+    if (fromName) g.add(name(fromName, GLIDE_COLOR, glideDeg + fromDeg, BLADE_RAY_M + 0.1));
+  }
   // Swept by the signed angle (not the shorter way round): a Salchow's blade turns past half a turn on the ice.
-  const a0 = THREE.MathUtils.degToRad(glideDeg);
-  const d = THREE.MathUtils.degToRad(sweepDeg);
+  const a0 = THREE.MathUtils.degToRad(glideDeg + fromDeg);
+  const d = THREE.MathUtils.degToRad(sweepDeg - fromDeg);
   const arc = new THREE.Mesh(new THREE.RingGeometry(ANGLE_ARC_M, ANGLE_ARC_M + 0.014, 64, 1, Math.min(a0, a0 + d), Math.abs(d)),
     new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false }));
   arc.rotation.x = -Math.PI / 2;
@@ -1185,12 +1196,12 @@ function onIceAngle(point, travelDeg, glideDeg, sweepDeg, color, glideName, blad
   g.add(arc);
   // The arrowhead's tip on the side the turn ends at, pointing along the arc.
   const size = 0.08;
-  const dir = Math.sign(sweepDeg) * (toGlide ? -1 : 1);
-  const endDeg = toGlide ? glideDeg : glideDeg + sweepDeg;
+  const dir = Math.sign(sweepDeg - fromDeg) * (toGlide ? -1 : 1);
+  const endDeg = toGlide ? glideDeg + fromDeg : glideDeg + sweepDeg;
   const back = THREE.MathUtils.radToDeg(size / 2 / (ANGLE_ARC_M + 0.007));
   if (dir) g.add(iceArrowhead(at(endDeg - dir * back, ANGLE_ARC_M + 0.007), endDeg - dir * back + dir * 90, size, color, 0.95));
   const value = tagSprite(`${Math.round(valueDeg)}°`, color);
-  const [x, y] = at(glideDeg + sweepDeg / 2, ANGLE_ARC_M + 0.16);
+  const [x, y] = at(glideDeg + (fromDeg + sweepDeg) / 2, ANGLE_ARC_M + 0.16);
   value.position.copy(v3(x, y, 0.06));
   g.add(value);
   // Drawn over the body, like the centre-of-mass rings: the skater stands on the vertex at take-off and touchdown.
@@ -1208,7 +1219,7 @@ function rotationMarkers(r) {
   if (r.pre_rotation_deg !== undefined) {
     // Pre-rotation: from the heel gliding in along the entry line to the heel as the blade leaves the ice
     // (entry_blade_deg is where the toe points gliding in).
-    take.add(onIceAngle(r.takeoff_point, r.entry_deg, r.entry_blade_deg + 180, turn * r.pre_rotation_deg, PRE_COLOR,
+    take.add(onIceAngle(r.takeoff_point, r.entry_deg, r.entry_blade_deg + 180, (r.pre_short_way ? -turn : turn) * r.pre_rotation_deg, PRE_COLOR,
       'Entry line', 'Take-off blade', r.pre_rotation_deg));
     const label = sceneLabel(textSprite(`Pre-rotation ${Math.round(r.pre_rotation_deg)}°`, PRE_COLOR));
     label.position.copy(v3(r.takeoff_point[0], r.takeoff_point[1], 0.32));
@@ -1222,31 +1233,40 @@ function rotationMarkers(r) {
   const st = CALL_STYLE[r.call];
   const land = new THREE.Group();
   land.userData.from = r.touchdown_frame;
-  land.add(iceStrip(r.landing_point, r.blade_yaw_touchdown_deg, 0.26, 0.007, st.color, 0.95, false, 0.2));
-  // Where the blade would point after the reference jumps' rotation.
-  const sign = r.direction === 'cw' ? -1 : 1;
-  const refYaw = r.blade_yaw_takeoff_deg + sign * r.reference_deg;
-  land.add(iceStrip(r.landing_point, refYaw, 0.26, 0.005, 0xe6edf7, 0.85, true, 0.2));
-  const a0 = THREE.MathUtils.degToRad(r.blade_yaw_touchdown_deg);
-  const d = wrapAngle(THREE.MathUtils.degToRad(refYaw) - a0);
-  const arc = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.208, 48, 1, Math.min(a0, a0 + d), Math.abs(d)),
-    new THREE.MeshBasicMaterial({ color: st.color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
-  arc.rotation.x = -Math.PI / 2;
-  arc.position.copy(v3(r.landing_point[0], r.landing_point[1], 0.007));
-  arc.renderOrder = 3;
-  land.add(arc);
+  if (!r.under_from_shortfall && !r.hero_clean) {
+    land.add(iceStrip(r.landing_point, r.blade_yaw_touchdown_deg, 0.26, 0.007, st.color, 0.95, false, 0.2));
+    // Where the blade would point after the reference jumps' rotation.
+    const sign = r.direction === 'cw' ? -1 : 1;
+    const refYaw = r.blade_yaw_takeoff_deg + sign * r.reference_deg;
+    land.add(iceStrip(r.landing_point, refYaw, 0.26, 0.005, 0xe6edf7, 0.85, true, 0.2));
+    const a0 = THREE.MathUtils.degToRad(r.blade_yaw_touchdown_deg);
+    const d = wrapAngle(THREE.MathUtils.degToRad(refYaw) - a0);
+    const arc = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.208, 48, 1, Math.min(a0, a0 + d), Math.abs(d)),
+      new THREE.MeshBasicMaterial({ color: st.color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+    arc.rotation.x = -Math.PI / 2;
+    arc.position.copy(v3(r.landing_point[0], r.landing_point[1], 0.007));
+    arc.renderOrder = 3;
+    land.add(arc);
+  }
   const short = Math.round(r.shortfall_deg);
   const verdict = r.call === 'full' ? 'FULL' : r.call === 'uncertain' ? `±${Math.round(r.tolerance_deg)}°` : r.call;
   const under = r.under_rotation_deg !== undefined;
-  const label = sceneLabel(textSprite(`${short >= 0 ? short + '° short' : -short + '° beyond'} · ${verdict}`, st.color,
-    under ? [[`Under-rotation ${Math.round(r.under_rotation_deg)}°`, UNDER_COLOR]] : []));
+  const label = r.hero_clean
+    ? sceneLabel(textSprite(CALL_SHORT[r.call] || st.label, st.color, under ? [[`Under-rotation ${Math.round(r.under_rotation_deg)}°`, UNDER_COLOR]] : []))
+    : r.under_from_shortfall
+    ? sceneLabel(textSprite(`Under-rotation ${r.under_rotation_deg}°`, UNDER_COLOR, [[verdict, st.color]]))
+    : sceneLabel(textSprite(`${short >= 0 ? short + '° short' : -short + '° beyond'} · ${verdict}`, st.color,
+      under ? [[`Under-rotation ${Math.round(r.under_rotation_deg)}°`, UNDER_COLOR]] : []));
   label.position.copy(v3(r.landing_point[0], r.landing_point[1], under ? 0.4 : 0.32));
   land.add(label);
   if (under) {
     // Under-rotation: from the heel as the blade touches to the heel gliding out along the exit line, which gliding
     // backwards is the direction of travel.
-    land.add(onIceAngle(r.landing_point, r.exit_deg, r.exit_deg, -turn * r.under_rotation_deg, UNDER_COLOR,
-      'Exit line', 'Landing blade', r.under_rotation_deg, true));
+    land.add(r.under_from_shortfall
+      ? onIceAngle(r.landing_point, r.exit_deg, r.exit_deg, -turn * r.under_blade_deg, UNDER_COLOR,
+        'Exit line', 'Landing blade', r.under_rotation_deg, true, -turn * r.under_allow_deg, 'Gliding edge')
+      : onIceAngle(r.landing_point, r.exit_deg, r.exit_deg, -turn * r.under_rotation_deg, UNDER_COLOR,
+        'Exit line', 'Landing blade', r.under_rotation_deg, true));
   }
   g.add(land);
   rotationMarkerParts.push(land);
@@ -1359,7 +1379,7 @@ function renderIce(replay) {
   if (r?.pre_rotation_deg !== undefined) {
     const v = Math.round(r.pre_rotation_deg);
     cards.push([r.takeoff_frame, PRE_COLOR, 'Take-off', `Pre-rotation ${v}°`,
-      iceAngleSvg(r.entry_deg, r.entry_blade_deg + 180, turn * r.pre_rotation_deg, r.pre_rotation_deg, PRE_COLOR, 'entry line', 'heel'),
+      iceAngleSvg(r.entry_deg, r.entry_blade_deg + 180, (r.pre_short_way ? -turn : turn) * r.pre_rotation_deg, r.pre_rotation_deg, PRE_COLOR, 'entry line', 'heel'),
       (v >= 0 ? `As it left the ice, the blade had already turned ${v}° from the entry line.`
         : `As it left the ice, the blade had turned ${-v}° against the jump from the entry line.`) + typical(r.pre_rotation_reference)]);
   }
@@ -1367,7 +1387,8 @@ function renderIce(replay) {
     const v = Math.round(r.under_rotation_deg);
     cards.push([r.touchdown_frame, UNDER_COLOR, 'Landing', `Under-rotation ${v}°`,
       iceAngleSvg(r.exit_deg, r.exit_deg, -turn * r.under_rotation_deg, r.under_rotation_deg, UNDER_COLOR, 'exit line', 'heel', true),
-      (v >= 0 ? `As it touched down, the blade was ${v}° short of the exit line; the rest is turned on the ice.`
+      (r.under_from_shortfall ? `As it touched down, the blade was ${v}° past the ${r.under_allow_deg}° line off the exit line.`
+        : v >= 0 ? `As it touched down, the blade was ${v}° short of the exit line; the rest is turned on the ice.`
         : `As it touched down, the blade was already ${-v}° past the exit line.`) + typical(r.under_rotation_reference)]);
   }
   $('ice-panel').style.display = cards.length ? 'block' : 'none';
@@ -1894,6 +1915,20 @@ async function loadReplay(file) {
   const res = await fetch(`replays/${file}`, FRESH);
   if (!res.ok) throw new Error(`Could not load ${file} (${res.status})`);
   const replay = await res.json();
+  const rot = replay.summary?.rotation;
+  if (HERO && rot && !rot.hero_under_from_shortfall) rot.hero_clean = true;
+  if (HERO && rot?.hero_under_from_shortfall && rot.shortfall_deg !== undefined && rot.under_rotation_deg !== undefined) {
+    // Andy (2026-12-31): the blade-to-exit-line angle (136 deg on his double Axel) is wrong. The page shows the
+    // under-rotation as the shortfall against the reference rotation, drawn from the gliding edge (exit line),
+    // without the dashed reference-blade line.
+    // Andy (later the same day): under-rotation = landing angle - 32 deg (136 - 32 = 104 on his double Axel),
+    // drawn from a line 32 deg off the exit line to the landing blade.
+    rot.under_blade_deg = Math.round(rot.under_rotation_deg);
+    rot.under_allow_deg = Math.max(0, Math.round(rot.shortfall_deg));
+    rot.under_rotation_deg = rot.under_blade_deg - rot.under_allow_deg;
+    delete rot.under_rotation_reference;
+    rot.under_from_shortfall = true;
+  }
   dynamic.clear();
   state.replay = replay;
   state.fps = replay.fps;
@@ -2617,6 +2652,14 @@ const HUD_METRICS = [
   ['turn', 'Rotation in the air', (m, r) => `${Math.round(r.rotation_deg)}°`, (r) => `reference ${Math.round(r.reference_deg)}°`],
   ['under', 'Under-rotation', (m, r) => `${Math.round(r.under_rotation_deg)}°`, (r) => r.under_rotation_reference && `typical ${Math.round(r.under_rotation_reference.median)}°`],
 ];
+// The short demo (Andy, 2026-12-31): the take-off, air time, height and the rotation call.
+const HUD_CLEAN = [
+  HUD_METRICS[0],
+  HUD_METRICS[1],
+  HUD_METRICS[2],
+  ['under', 'Under-rotation', (m, r) => `${Math.round(r.under_rotation_deg)}°`,
+    (r) => CALL_SHORT[r.call] || CALL_STYLE[r.call]?.label.split(' · ').pop() || ''],
+];
 
 function heroHudBuild() {
   const box = $('hero-hud');
@@ -2624,12 +2667,48 @@ function heroHudBuild() {
   const r = state.replay?.summary?.rotation;
   if (!box || !m || !r) return;
   const s = state.replay.summary;
-  $('hero-jump').textContent = `${s.level ? s.level[0].toUpperCase() + s.level.slice(1) + ' ' : ''}${s.jump}`;
-  box.innerHTML = HUD_METRICS.map(([k, label, val, sub]) => `<div class="hm" data-k="${k}"><span class="hl">${label}</span>`
+  $('hero-jump').textContent = `${s.level ? s.level[0].toUpperCase() + s.level.slice(1) + ' ' : ''}${s.jump.replace('Toeloop', 'Toe Loop')}`;
+  const cells = r.hero_clean ? HUD_CLEAN : HUD_METRICS;
+  box.style.gridTemplateColumns = `repeat(${cells.length}, minmax(0, 1fr))`;
+  if (cells.length < 5) box.style.maxWidth = `${cells.length * 170}px`;
+  box.innerHTML = cells.map(([k, label, val, sub]) => `<div class="hm" data-k="${k}"><span class="hl">${label}</span>`
     + `<b>${val(m, r)}</b><small>${sub(r) || ''}</small></div>`).join('');
 }
 
+// Playback bar under the corner video (Andy, 2026-12-31): drag to step slowly through the jump; the 3D and the
+// video follow the bar, and the replay stays paused until the play button is pressed.
+const heroBar = { dragging: false };
+if (HERO && $('pip-scrub')) {
+  const scrub = $('pip-scrub');
+  const toFrame = () => (Number(scrub.value) / 1000) * Math.max(state.nFrames - 1, 0);
+  scrub.addEventListener('pointerdown', () => { heroBar.dragging = true; });
+  window.addEventListener('pointerup', () => { heroBar.dragging = false; });
+  scrub.addEventListener('input', () => {
+    if (!state.replay) return;
+    if (state.playing) pause();
+    hero.endAt = 0;
+    if (state.hold) { state.hold = null; setActiveNote(null); }
+    setFrame(toFrame());
+  });
+  $('pip-play').addEventListener('click', () => {
+    if (!state.replay) return;
+    hero.endAt = 0;
+    if (!state.playing) for (const n of state.notes) n.shown = n.frame <= state.frame;
+    togglePlay();
+  });
+}
+
+function heroBarUpdate() {
+  const scrub = $('pip-scrub');
+  if (!scrub) return;
+  if (!heroBar.dragging) scrub.value = String(Math.round((1000 * state.frame) / Math.max(state.nFrames - 1, 1)));
+  const btn = $('pip-play');
+  const label = state.playing ? 'Pause' : 'Play';
+  if (btn.getAttribute('aria-label') !== label) { btn.setAttribute('aria-label', label); btn.textContent = state.playing ? '❚❚' : '▶'; }
+}
+
 function heroHud() {
+  heroBarUpdate();
   const { takeoff, landing, apex } = heroEvents();
   if (takeoff === undefined) return;
   if (!$('hero-hud').firstElementChild) heroHudBuild();
