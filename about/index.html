@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>About Arckinex</title>
-<meta name="description" content="Arckinex was started by Andy, a 10th grader and competitive figure skater who wanted to measure his own jumps with math, physics, 3D rendering and AI.">
+<meta name="description" content="Arckinex is a father-son project: Andy, a 10th grader and competitive figure skater, measures his own jumps with math, physics, 3D rendering and AI.">
 <meta property="og:title" content="About Arckinex">
 <meta property="og:description" content="A skater who wanted to see his own jumps from every angle, and measure them.">
 <meta property="og:url" content="https://arckinex.com/about/">
@@ -99,6 +99,7 @@
   .jump { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; align-items: center; }
   .facts { display: grid; gap: 8px; }
   .fact { display: flex; justify-content: space-between; gap: 12px; padding: 11px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--panel-line); font-family: var(--mono); font-size: 13px; }
+  .facts-note { margin: 0 0 2px; font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--amber, #f5b13d); }
   .fact span { color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.06em; font-size: 11.5px; }
   .fact b { font-weight: 600; }
   .fact.pre b { color: var(--pre); }
@@ -170,7 +171,7 @@
     <section class="intro">
       <p class="eyebrow">About Arckinex</p>
       <h1>I wanted to <em>see my own jumps.</em></h1>
-      <p class="lead">Arckinex was started by <strong>Andy</strong>, a 10th grader and competitive figure skater who is training his triple jumps, and who likes math a lot.</p>
+      <p class="lead">Arckinex is a father-son project. My dad built the site with Claude, and I handle the skating technique and analysis. I'm <strong>Andy</strong>, a 10th grader and competitive figure skater training my triple jumps, and I like math a lot.</p>
       <div class="stats" aria-label="About Andy">
         <div class="stat"><div class="k">On the ice</div><div class="v">Triple jumps</div><div class="s">Competitive figure skater, training triples now</div></div>
         <div class="stat"><div class="k">9th grade</div><div class="v">AP Calc AB &amp; BC</div><div class="s">Both finished in one year</div></div>
@@ -181,21 +182,21 @@
     <section>
       <h2>Hi, I'm Andy</h2>
       <div class="says">
-        <p>"I spend a lot of my week at the rink. Right now I'm working on my triples, and if you've ever tried one you know how it goes: you fall, you get up, you try again, and you're never totally sure what went wrong."</p>
-        <p>"A jump is over in about half a second. On a phone video it's basically a blur, and from one angle you can't really tell what your body did in the air. Was I already turning before I left the ice? Did I land a little short? I wanted to slow it down, turn it around, and actually <strong>measure</strong> it."</p>
+        <p>"I spend a lot of my week at the rink. Right now I'm working on my triples, and if you've ever tried one you know how it goes: you fall, you get up, you try again. Most of the time I can feel what went wrong. What I can't feel is <em>how much</em>: was I ten degrees short, or forty?"</p>
+        <p>"I film almost every session on my phone. I replay my jumps, sketch what my blade and hips are doing, and take the idea back to the ice. But a phone only gives me one angle. If I filmed from the side, I can't walk around and see the jump from the front or from above, and I'm eyeballing my angles instead of measuring them. I wanted to turn the jump around and put <strong>real numbers</strong> on it."</p>
         <p>"I also really like math. I finished AP Calc AB and BC in 9th grade and I'm taking Calculus III this year. At some point I realized a jump is a math problem too: once you're in the air, it's all physics."</p>
       </div>
     </section>
 
     <div class="quote">
-      <blockquote>A jump is over in half a second, and its score is decided by eye. I wanted numbers.</blockquote>
+      <blockquote>A jump is over in half a second, and even slow motion only shows one angle. I wanted numbers.</blockquote>
       <cite>Andy, on why he started Arckinex</cite>
     </div>
 
     <section>
       <h2>Why I started it</h2>
       <div class="says">
-        <p>"In figure skating, every jump gets a Grade of Execution, the GOE, from a panel of judges. The judges really know skating, but they watch each jump once, in real time, from where they sit. The marks are subjective, people argue about them all the time, and two judges can see the same jump pretty differently."</p>
+        <p>"In figure skating, every jump gets a Grade of Execution, the GOE, from a panel of judges. The judges really know skating, and they check slow-motion replays, but every replay still shows the jump from one angle. The marks are subjective, people argue about them all the time, and two judges can see the same jump pretty differently."</p>
         <p>"But a lot of what they look for can be measured. How high was the jump? How long was I in the air? How far had I turned before my blade left the ice? Did I land short of a full rotation? Those are numbers, not opinions."</p>
       </div>
       <div class="goals">
@@ -214,7 +215,7 @@
 
     <section>
       <h2>How it works</h2>
-      <p>"It takes one normal phone video. Behind that there are three things I'm into."</p>
+      <p>"The idea is simple: one normal phone video. Behind that there are three things I'm into."</p>
       <div class="how">
         <div class="card">
           <div class="num">01 &middot; MATH &amp; PHYSICS</div>
@@ -231,7 +232,7 @@
         <div class="card">
           <div class="num">03 &middot; AI ANALYSIS</div>
           <h3>From pixels to a 3D body</h3>
-          <p>"An AI model reads the body's pose from every frame of the video and builds a 3D body from it. Then we check it against physics and against reference jumps, and measure things like pre-rotation, rotation in the air and under-rotation."</p>
+          <p>"An AI model reads the body's pose from every frame of the video and builds a 3D body from it. Then we check it against physics and against reference jumps, and measure things like pre-rotation, rotation in the air and under-rotation. The catch: from one camera, the AI's 3D body isn't accurate enough yet. The feet and blades drift off the real ones in fast moments of a jump."</p>
         </div>
       </div>
     </section>
@@ -240,19 +241,18 @@
       <h2>The jump on the home page is mine</h2>
       <div class="jump">
         <div class="says">
-          <p>"That double Axel on the home page is me, filmed on a phone at my rink (people in the background are blurred). It's not a perfect jump, and that's kind of the point: the numbers say I carried less speed into it than skaters usually do, which is exactly the kind of thing I want to find."</p>
-          <p>"Next I want to add more jump types, try it on more skaters, and compare the numbers with real judges' marks."</p>
+          <p>"That double Axel on the home page is me, filmed on a phone at my rink (people in the background are blurred). It's not a perfect jump, and that's kind of the point: the early numbers suggest I carried less speed into it than skaters usually do, which is exactly the kind of thing I want to find."</p>
+          <p>"Right now the project is paused while I work out how to make the 3D accurate enough to trust. After that, I want to add more jump types, try it on more skaters, and compare the numbers with real judges' marks."</p>
           <div class="cta">
             <a class="btn" href="/">Watch the replay</a>
             <a class="btn ghost" href="/#contact">Get in touch</a>
           </div>
         </div>
         <div class="facts" aria-label="Measured on Andy's double Axel">
+          <p class="facts-note">Early measurements, not yet accurate</p>
           <div class="fact"><span>Air time</span><b>0.52 s</b></div>
           <div class="fact"><span>Height (from air time)</span><b>33 cm</b></div>
-          <div class="fact pre"><span>Pre-rotation</span><b>108°</b></div>
           <div class="fact"><span>Rotation in the air</span><b>735°</b></div>
-          <div class="fact under"><span>Under-rotation</span><b>136°</b></div>
           <div class="fact warn"><span>Speed into the jump</span><b>3.4 m/s · typical 4.6</b></div>
         </div>
       </div>
