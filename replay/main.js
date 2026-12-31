@@ -2050,7 +2050,7 @@ function setFrame(f) {
   const inAir = ev.takeoff !== undefined && state.frame >= ev.takeoff && state.frame < ev.landing;
   $('phase').textContent = inAir ? 'In the air' : 'On ice';
   $('phase').className = inAir ? 'chip air' : 'chip';
-  if (!state.hold) {
+  if (!state.hold && !(HERO && hero.noteUntil)) {
     const near = state.notes.filter((n) => Math.abs(n.frame - state.frame) <= state.fps * 0.12);
     setActiveNote(state.playing ? null : near.sort((a, b) => Math.abs(a.frame - state.frame) - Math.abs(b.frame - state.frame))[0] || null);
   }
@@ -2450,6 +2450,16 @@ function syncVideo() {
 function syncClip(video, enabled, k, master) {
   // `master`: the 3D follows this clip's presented frame, so it is never re-seeked while it plays.
   if (!enabled || video.readyState < 1) { if (!video.paused) video.pause(); return; }
+  if (HERO && !master) {
+    // The homepage steps the corner video frame by frame instead of playing it slowly: Safari stalls a <video>
+    // at the 0.17x slow motion and then jumps it forward, so it looked stuck on one frame in the air (Andy,
+    // 2026-12-31). The clip has a keyframe every 2 frames (brand/tools/make_hero_pip.py), so each seek is quick.
+    if (!video.paused) video.pause();
+    const last = Number.isFinite(video.duration) ? video.duration * state.fps - 1 : Infinity;
+    const want = (Math.min(Math.floor(state.frame * k), last) + 0.5) / state.fps;
+    if (!video.seeking && Math.abs(video.currentTime - want) > 0.25 / state.fps) video.currentTime = want;
+    return;
+  }
   const target = (state.frame * k) / state.fps;
   // Never let the clip play into its last frames: an ended <video> that is told to play() restarts from 0, so
   // the corner video flashed between its first and last frame while the replay held on its end (2026-12-29).
@@ -2607,6 +2617,7 @@ function heroSide() {
 }
 
 function heroTick(dt, now) {
+  if (hero.noteUntil && now >= hero.noteUntil) { hero.noteUntil = 0; setActiveNote(null); }
   if (hero.endAt && now >= hero.endAt) {
     hero.endAt = 0;
     for (const n of state.notes) n.shown = false;
@@ -2687,7 +2698,8 @@ if (HERO && $('pip-scrub')) {
     if (!state.replay) return;
     if (state.playing) pause();
     hero.endAt = 0;
-    if (state.hold) { state.hold = null; setActiveNote(null); }
+    if (state.hold) state.hold = null;
+    if (hero.noteUntil) { hero.noteUntil = 0; setActiveNote(null); }
     setFrame(toFrame());
   });
   $('pip-play').addEventListener('click', () => {
@@ -2752,7 +2764,14 @@ const loop = () => {
         f = Math.max(state.frame, Math.min(fv, state.nFrames - 1));
       }
       const due = state.notes.find((n) => !n.shown && n.frame > state.frame - 0.01 && n.frame <= f);
-      if (due) {
+      if (due && HERO) {
+        // The homepage does not stop at a note (Andy, 2026-12-31: the hold on the touchdown frame, where the
+        // toe has only just reached the ice, looked like the video freezing in the air): the card shows a while.
+        due.shown = true;
+        hero.noteUntil = now + 2600;
+        setFrame(f);
+        setActiveNote(due);
+      } else if (due) {
         due.shown = true;
         f = due.frame;
         state.hold = { start: now };
