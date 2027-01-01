@@ -148,7 +148,7 @@
     .edge-tag.inside { color: #93c5fd; border-color: #3b82f6; }
     .edge-tag.unclear { color: #d1d5db; border-color: #9ca3af; }
     #pip { left: 12px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 104px); width: 320px; padding: 6px; }
-    #pip video { display: block; width: 100%; border-radius: 9px; background: #000; }
+    #pip video, #pip canvas { display: block; width: 100%; border-radius: 9px; background: #000; }
     #pip .eyebrow { padding: 4px 4px 6px; }
 
     #controls { left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); padding: 10px 14px 12px; }
@@ -351,7 +351,7 @@
     </div>
   </div>
 
-  <div id="pip" class="panel"><div class="eyebrow">Phone video · tracked keypoints</div><video id="pip-video" muted playsinline preload="auto"></video><div id="pip-bar"><button id="pip-play" type="button" aria-label="Pause">❚❚</button><input id="pip-scrub" type="range" min="0" max="1000" step="1" value="0" aria-label="Replay position: drag to step through the jump"></div></div>
+  <div id="pip" class="panel"><div class="eyebrow">Phone video · tracked keypoints</div><canvas id="pip-frame" width="640" height="426" style="display:none" aria-label="Phone video of the jump"></canvas><video id="pip-video" muted playsinline preload="auto"></video><div id="pip-bar"><button id="pip-play" type="button" aria-label="Pause">❚❚</button><input id="pip-scrub" type="range" min="0" max="1000" step="1" value="0" aria-label="Replay position: drag to step through the jump"></div></div>
 
   <div id="callout" class="panel">
     <span class="chip bad" id="callout-sev"><span class="dot"></span><span></span></span>
@@ -400,6 +400,6 @@
 
   <div id="error" class="panel"></div>
 
-  <script type="module" src="main.js?v=hero22"></script>
+  <script type="module" src="main.js?v=hero23"></script>
 </body>
 </html>

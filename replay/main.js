@@ -1963,8 +1963,27 @@ async function loadReplay(file) {
   const video = $('pip-video');
   if (video.dataset.blob) URL.revokeObjectURL(video.dataset.blob);
   if (replay.video && HERO) {
-    video.src = replay.video;
-    video.preload = 'auto';
+    const vf = replay.video_frames;
+    if (vf) {
+      // One picture per frame (brand/tools/make_hero_frames.py): the corner video is drawn from these, never by
+      // seeking a <video>. Safari could leave a seek pending and the clip sat on its first frame (2026-12-31).
+      video.removeAttribute('src');
+      video.style.display = 'none';
+      const cv = $('pip-frame');
+      cv.style.display = 'block';
+      hero.pipFrames = Array.from({ length: vf.count }, (_, i) => {
+        const im = new Image();
+        im.src = `${vf.dir}${String(i).padStart(3, '0')}.${vf.ext}`;
+        im.onload = () => {
+          if (cv.width !== im.naturalWidth) { cv.width = im.naturalWidth; cv.height = im.naturalHeight; hero.pipShown = -1; }
+        };
+        return im;
+      });
+      hero.pipShown = -1;
+    } else {
+      video.src = replay.video;
+      video.preload = 'auto';
+    }
     $('pip').style.display = state.showVideo ? 'block' : 'none';
   } else if (replay.video) {
     // Load the clip as a blob so seeking works even on servers without HTTP range support.
@@ -2442,8 +2461,20 @@ new ResizeObserver(() => {
   camera.updateProjectionMatrix();
 }).observe($('stage'));
 
+function heroPipFrame() {
+  // Draw the clip frame that matches the 3D (or the nearest earlier one already downloaded).
+  const fr = hero.pipFrames;
+  let j = Math.max(0, Math.min(Math.floor(state.frame), fr.length - 1));
+  while (j > 0 && !(fr[j].complete && fr[j].naturalWidth)) j--;
+  if (j === hero.pipShown || !(fr[j].complete && fr[j].naturalWidth)) return;
+  const cv = $('pip-frame');
+  cv.getContext('2d').drawImage(fr[j], 0, 0, cv.width, cv.height);
+  hero.pipShown = j;
+}
+
 function syncVideo() {
-  syncClip($('pip-video'), state.replay?.video && state.showVideo && !state.cameraView, 1, false);
+  if (HERO && hero.pipFrames) heroPipFrame();
+  else syncClip($('pip-video'), state.replay?.video && state.showVideo && !state.cameraView, 1, false);
   syncClip(backdrop, state.cameraView && backdrop.dataset.blob, slowmo(), true);
 }
 
